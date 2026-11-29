@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Contabilidad;
 
 use App\Http\Controllers\Controller;
+use App\Models\Contabilidad\AsientoContable;
 use App\Models\Contabilidad\PeriodoContable;
 use App\Models\Empresa;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PeriodoContableController extends Controller
 {
@@ -88,8 +90,32 @@ class PeriodoContableController extends Controller
     public function cambiarEstado(PeriodoContable $periodo)
     {
         $nuevoEstado = $periodo->estado === 'abierto' ? 'cerrado' : 'abierto';
-        $periodo->update(['estado' => $nuevoEstado]);
+        $asientosAnulados = 0;
 
-        return back()->with('success', "El período {$periodo->nombre} ahora está {$nuevoEstado}.");
+        try {
+            DB::transaction(function () use ($periodo, $nuevoEstado, &$asientosAnulados) {
+                $periodo->update(['estado' => $nuevoEstado]);
+
+                if ($nuevoEstado === 'abierto') {
+                    $asientosAnulados = AsientoContable::where('empresa_id', $periodo->empresa_id)
+                        ->where('periodo_contable_id', $periodo->id)
+                        ->where('tipo', 'cierre')
+                        ->where('estado', 'contabilizado')
+                        ->update(['estado' => 'anulado']);
+                }
+            });
+
+            if ($nuevoEstado === 'abierto') {
+                $extra = $asientosAnulados > 0
+                    ? " Se anularon {$asientosAnulados} asiento(s) de cierre."
+                    : '';
+
+                return back()->with('success', "El período {$periodo->nombre} ahora está abierto." . $extra);
+            }
+
+            return back()->with('success', "El período {$periodo->nombre} ahora está {$nuevoEstado}.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'No se pudo cambiar el estado del período: ' . $e->getMessage());
+        }
     }
 }
