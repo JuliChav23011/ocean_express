@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Economia\DepreciacionController;
+
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Economia\EstudioInversionController;
 use App\Http\Controllers\Economia\AlternativaInversionController;
@@ -50,5 +52,12 @@ Route::prefix('economia')->name('economia.')->group(function () {
         'evaluaciones/{evaluacion}',
         [EvaluacionEconomicaController::class, 'show']
     )->name('evaluaciones.show');
+
+
+    Route::get('/depreciacion', [DepreciacionController::class, 'index'])
+        ->name('depreciacion.index');
+
+    Route::get('/depreciacion/{alternativa}', [DepreciacionController::class, 'show'])
+        ->name('depreciacion.show');
 
 });
