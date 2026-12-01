@@ -67,6 +67,12 @@
        class="btn btn-primary">
         Administrar alternativas
     </a>
+    @elseif($modulo[1] === 'Flujos de efectivo')
+
+    <a href="{{ route('economia.flujos.index') }}"
+       class="btn btn-primary">
+        Administrar flujos
+    </a>
 
 @else
 
