@@ -74,6 +74,13 @@
         Administrar flujos
     </a>
 
+@elseif($modulo[1] === 'Indicadores económicos')
+
+    <a href="{{ route('economia.evaluaciones.index') }}"
+       class="btn btn-primary">
+        Ver evaluaciones
+    </a>
+
 @else
 
     <button class="btn btn-outline-secondary" disabled>
