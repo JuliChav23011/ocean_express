@@ -459,4 +459,16 @@
 
 </div>
 
+
+<div class="card shadow-sm border-0 mt-4 mb-4">
+    <div class="card-body">
+        <h5 class="fw-bold">Evaluación después de impuestos</h5>
+        <p>Calcule los indicadores considerando la depreciación y el efecto fiscal.</p>
+        <a href="{{ route('economia.fiscal.show', $alternativa) }}"
+           class="btn btn-primary">
+            Evaluar después de impuestos
+        </a>
+    </div>
+</div>
+
 @endsection

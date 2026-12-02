@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Economia\EvaluacionFiscalController;
+
 use App\Http\Controllers\Economia\DepreciacionController;
 
 use Illuminate\Support\Facades\Route;
@@ -59,5 +61,12 @@ Route::prefix('economia')->name('economia.')->group(function () {
 
     Route::get('/depreciacion/{alternativa}', [DepreciacionController::class, 'show'])
         ->name('depreciacion.show');
+
+
+    Route::get('/evaluacion-fiscal/{alternativa}', [EvaluacionFiscalController::class, 'show'])
+        ->name('fiscal.show');
+
+    Route::post('/evaluacion-fiscal/{alternativa}', [EvaluacionFiscalController::class, 'store'])
+        ->name('fiscal.store');
 
 });
