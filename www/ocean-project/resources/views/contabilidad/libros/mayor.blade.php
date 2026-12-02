@@ -5,8 +5,8 @@
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
         <div>
-            <h1 class="page-title">Libro Mayor</h1>
-            <p class="page-subtitle mb-0">Movimientos y saldo acumulado por cuenta contable.</p>
+            <h1 class="page-title">Libro Mayor (Cuentas T)</h1>
+            <p class="page-subtitle mb-0">Movimientos cronologicos y saldo acumulado por cuenta contable.</p>
         </div>
         <div class="btn-group">
             <a href="{{ route('contabilidad.libros.diario', request()->except('page')) }}" class="btn btn-outline-primary">
@@ -40,8 +40,8 @@
             <div class="col-md-5">
                 <label class="form-label small fw-semibold">Cuenta Contable</label>
                 <select name="cuenta_id" class="form-select">
-                    @foreach($cuentas as $cta)
-                        <option value="{{ $cta->id }}" {{ ($cuentaSeleccionada->id ?? null) == $cta->id ? 'selected' : '' }}>
+                    @foreach($cuentas->where('permite_movimientos', true) as $cta)
+                        <option value="{{ $cta->id }}" {{ (int) ($cuentaSeleccionada->id ?? 0) === (int) $cta->id ? 'selected' : '' }}>
                             {{ $cta->codigo }} - {{ $cta->nombre }}
                         </option>
                     @endforeach
@@ -89,11 +89,15 @@
                     @php
                         $saldoAcum = $saldoInicialCuenta;
                         $esDeudora = ($cuentaSeleccionada->naturaleza ?? 'deudora') === 'deudora';
+                        $totalDebeCuenta = 0.0;
+                        $totalHaberCuenta = 0.0;
                     @endphp
                     @forelse($movimientosMayor as $mov)
                         @php
                             $debe = (float) $mov->debe;
                             $haber = (float) $mov->haber;
+                            $totalDebeCuenta += $debe;
+                            $totalHaberCuenta += $haber;
                             $saldoAcum += $esDeudora ? ($debe - $haber) : ($haber - $debe);
                         @endphp
                         <tr>
@@ -110,10 +114,20 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">No hay movimientos contabilizados para esta consulta.</td>
+                            <td colspan="6" class="text-center py-4 text-muted">No hay movimientos contabilizados para esta cuenta.</td>
                         </tr>
                     @endforelse
                 </tbody>
+                @if($movimientosMayor->isNotEmpty())
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="3" class="text-end">TOTALES / SALDO FINAL:</td>
+                            <td class="text-end font-monospace">${{ number_format($totalDebeCuenta, 2) }}</td>
+                            <td class="text-end font-monospace">${{ number_format($totalHaberCuenta, 2) }}</td>
+                            <td class="text-end font-monospace text-primary">${{ number_format($saldoAcum, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
     </div>
