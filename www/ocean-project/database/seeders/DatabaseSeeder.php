@@ -9,5 +9,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(OceanExpressSeeder::class);
+        $this->call(EconomiaSeeder::class);
     }
 }
