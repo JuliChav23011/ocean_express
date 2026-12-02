@@ -4,6 +4,15 @@
 
 @section('content')
 
+@if($errors->any())
+    <div class="alert alert-danger">
+        @foreach($errors->all() as $error)
+            <div>{{ $error }}</div>
+        @endforeach
+    </div>
+@endif
+
+
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -380,10 +389,24 @@
                 </strong>
             </p>
 
-            <button class="btn btn-outline-primary" disabled>
-                <i class="bi bi-plus-circle"></i>
-                Administrar flujos de efectivo
-            </button>
+            <div class="d-flex gap-2 flex-wrap">
+
+                <a href="{{ route('economia.flujos.index', ['alternativa_id' => $alternativa->id]) }}"
+                   class="btn btn-outline-primary">
+                    <i class="bi bi-plus-circle"></i>
+                    Administrar flujos de efectivo
+                </a>
+
+                <form method="POST"
+                      action="{{ route('economia.alternativas.generar-flujos', $alternativa) }}">
+                    @csrf
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-lightning-charge"></i>
+                        Generar flujos automáticamente
+                    </button>
+                </form>
+
+            </div>
 
         </div>
 
@@ -411,10 +434,24 @@
                 </strong>
             </p>
 
-            <button class="btn btn-outline-primary" disabled>
-                <i class="bi bi-calculator"></i>
-                Evaluar alternativa
-            </button>
+            <div class="d-flex gap-2 flex-wrap">
+
+                <form method="POST"
+                      action="{{ route('economia.alternativas.evaluar', $alternativa) }}">
+                    @csrf
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-calculator"></i>
+                        Evaluar alternativa
+                    </button>
+                </form>
+
+                <a href="{{ route('economia.evaluaciones.index') }}"
+                   class="btn btn-outline-primary">
+                    <i class="bi bi-list-ul"></i>
+                    Ver evaluaciones
+                </a>
+
+            </div>
 
         </div>
 

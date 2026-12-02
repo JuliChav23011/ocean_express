@@ -8,20 +8,34 @@ use App\Models\Contabilidad\CuentaContable;
 use App\Models\Contabilidad\DetalleAsiento;
 use App\Models\Contabilidad\PeriodoContable;
 use App\Models\Empresa;
+use Illuminate\Http\Request;
 
 class ContabilidadController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $empresa = Empresa::first();
-        $periodoActivo = PeriodoContable::where('empresa_id', $empresa?->id)
+
+        $periodos = PeriodoContable::where('empresa_id', $empresa?->id)
             ->orderByDesc('fecha_inicio')
-            ->first();
+            ->get();
+
+        if ($request->filled('periodo_id')) {
+            session(['contabilidad_periodo_id' => $request->integer('periodo_id')]);
+        }
+
+        $periodoIdSesion = session('contabilidad_periodo_id');
+
+        $periodoActivo = ($periodoIdSesion ? $periodos->firstWhere('id', $periodoIdSesion) : null)
+            ?? $periodos->firstWhere('estado', 'abierto')
+            ?? $periodos->first();
 
         $totalCuentas = CuentaContable::where('empresa_id', $empresa?->id)->count();
         $cuentasActivas = CuentaContable::where('empresa_id', $empresa?->id)->where('activa', true)->count();
+
         $totalAsientos = AsientoContable::where('empresa_id', $empresa?->id)
             ->where('estado', 'contabilizado')
+            ->when($periodoActivo, fn($q) => $q->where('periodo_contable_id', $periodoActivo->id))
             ->count();
 
         $movimientos = DetalleAsiento::selectRaw('cuentas_contables.tipo, SUM(detalles_asientos.debe) as total_debe, SUM(detalles_asientos.haber) as total_haber')
@@ -43,13 +57,14 @@ class ContabilidadController extends Controller
 
         $ultimosAsientos = AsientoContable::with(['periodoContable', 'detalles'])
             ->where('empresa_id', $empresa?->id)
+            ->when($periodoActivo, fn($q) => $q->where('periodo_contable_id', $periodoActivo->id))
             ->orderByDesc('fecha')
             ->orderByDesc('id')
             ->limit(5)
             ->get();
 
         return view('contabilidad.index', compact(
-            'empresa', 'periodoActivo', 'totalCuentas', 'cuentasActivas',
+            'empresa', 'periodos', 'periodoActivo', 'totalCuentas', 'cuentasActivas',
             'totalAsientos', 'activos', 'pasivos', 'patrimonio', 'utilidad', 'ultimosAsientos'
         ));
     }

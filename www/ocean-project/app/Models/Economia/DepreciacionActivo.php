@@ -3,6 +3,7 @@
 namespace App\Models\Economia;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Contabilidad\PeriodoContable;
 
 class DepreciacionActivo extends Model
 {
