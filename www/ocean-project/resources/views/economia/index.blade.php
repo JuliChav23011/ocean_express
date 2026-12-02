@@ -88,6 +88,13 @@
         Calcular depreciación
     </a>
 
+@elseif($modulo[1] === 'Comparación económica')
+
+    <a href="{{ route('economia.comparacion.index') }}"
+       class="btn btn-primary">
+        Comparar alternativas
+    </a>
+
 @else
 
     <button class="btn btn-outline-secondary" disabled>

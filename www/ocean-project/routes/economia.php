@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Economia\ComparacionEconomicaController;
+
 use App\Http\Controllers\Economia\EvaluacionFiscalController;
 
 use App\Http\Controllers\Economia\DepreciacionController;
@@ -68,5 +70,9 @@ Route::prefix('economia')->name('economia.')->group(function () {
 
     Route::post('/evaluacion-fiscal/{alternativa}', [EvaluacionFiscalController::class, 'store'])
         ->name('fiscal.store');
+
+
+    Route::get('comparacion', [ComparacionEconomicaController::class, 'index'])
+        ->name('comparacion.index');
 
 });
