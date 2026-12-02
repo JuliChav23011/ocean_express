@@ -6,7 +6,7 @@
     {{-- Encabezado --}}
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <a href="{{ route('costos.index', ['tab' => 'ordenes']) }}" class="text-decoration-none small fw-semibold">
+            <a href="{{ route('costos.index', ['tab' => 'ordenes', 'periodo_id' => $periodoOrden?->id]) }}" class="text-decoration-none small fw-semibold">
                 <i class="bi bi-arrow-left me-1"></i> Volver a Órdenes de Servicio
             </a>
             <h1 class="page-title mt-1">Hoja de Costos: {{ $orden->numero_orden }}</h1>
@@ -16,15 +16,15 @@
             </p>
         </div>
 
-        {{-- Selector de Escenario CIS --}}
+        {{-- Selector de Escenario CIS Dinámico --}}
         <div class="btn-group" role="group" aria-label="Escenario Tasa CIS">
             <a href="{{ route('costos.ordenes.hoja', ['orden' => $orden, 'escenario' => 'alt_b']) }}"
                class="btn btn-sm {{ $escenario === 'alt_b' ? 'btn-ocean' : 'btn-outline-secondary' }}">
-                Alt. B ($26.63 CIS)
+                Alt. B (${{ number_format($datosCis['tasa_alt_b'], 2) }} CIS)
             </a>
             <a href="{{ route('costos.ordenes.hoja', ['orden' => $orden, 'escenario' => 'alt_a']) }}"
                class="btn btn-sm {{ $escenario === 'alt_a' ? 'btn-ocean' : 'btn-outline-secondary' }}">
-                Alt. A ($36.03 CIS)
+                Alt. A (${{ number_format($datosCis['tasa_alt_a'], 2) }} CIS)
             </a>
         </div>
     </div>
@@ -53,21 +53,21 @@
             <div class="ocean-card h-100">
                 <div class="text-uppercase text-muted small fw-bold">Ingreso Facturado</div>
                 <div class="fs-3 fw-bold text-dark my-1">${{ number_format($orden->ingreso_total, 2) }}</div>
-                <div class="small text-muted">Valor cobrado al cliente</div>
+                <div class="small text-muted">Asiento OS-{{ $orden->id }} en Libro Diario</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="ocean-card h-100">
                 <div class="text-uppercase text-muted small fw-bold">Subtotal Costos Directos</div>
                 <div class="fs-3 fw-bold text-warning my-1">${{ number_format($subtotalDirectos, 2) }}</div>
-                <div class="small text-muted">{{ $orden->costos->count() }} rubros asignados</div>
+                <div class="small text-muted">{{ $orden->costos->where('clasificacion', 'directo')->count() }} rubros directos</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
             <div class="ocean-card h-100">
                 <div class="text-uppercase text-muted small fw-bold">Costo Total (+ Tasa CIS)</div>
                 <div class="fs-3 fw-bold text-primary my-1">${{ number_format($costoTotalServicio, 2) }}</div>
-                <div class="small text-muted">Incluye ${{ number_format($tasaCisAplicada, 2) }} CIS</div>
+                <div class="small text-muted">Incluye ${{ number_format($tasaCisAplicada, 2) }} CIS real</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-3">
@@ -84,62 +84,68 @@
     </div>
 
     {{-- Formulario para Asignar Costo --}}
-    <div class="ocean-card mb-4">
-        <h5 class="fw-bold fs-6 mb-3 pb-2 border-bottom">
-            <i class="bi bi-plus-circle me-1 text-primary"></i> Asignar Costo a la Orden
-        </h5>
-        <form action="{{ route('costos.costos.store', $orden) }}" method="POST" class="row g-3">
-            @csrf
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Fecha *</label>
-                <input type="date" name="fecha" class="form-control" value="{{ $orden->fecha?->format('Y-m-d') ?? '2026-09-15' }}" required>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small fw-semibold">Concepto / Cuenta *</label>
-                <input type="text" name="concepto" class="form-control" placeholder="Ej. 5101-01 Pasajes aéreos prorrateados" required>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Centro de Costo *</label>
-                <select name="categoria" class="form-select">
-                    <option value="combustible">Combustible</option>
-                    <option value="mano_obra">Mano de obra</option>
-                    <option value="transporte_externo">Transporte externo</option>
-                    <option value="mantenimiento">Mantenimiento</option>
-                    <option value="peajes">Peajes</option>
-                    <option value="otros">Otros</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Clasificación *</label>
-                <select name="clasificacion" class="form-select">
-                    <option value="directo">Directo Variable</option>
-                    <option value="indirecto">Indirecto Fijo</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label small fw-semibold">Monto ($) *</label>
-                <input type="number" step="0.01" min="0" name="monto" class="form-control" placeholder="25.00" required>
-            </div>
-            <div class="col-md-5">
-                <label class="form-label small fw-semibold">Evidencia Documental (Trazabilidad)</label>
-                <select name="evidencia_id" class="form-select">
-                    <option value="">-- Seleccionar documento de respaldo --</option>
-                    @foreach($evidenciasList as $ev)
-                        <option value="{{ $ev->id }}">{{ $ev->codigo }} - {{ $ev->titulo }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small fw-semibold">Nota / Referencia</label>
-                <input type="text" name="descripcion" class="form-control" placeholder="Ej. Anexo 2 - FacturaSV">
-            </div>
-            <div class="col-md-3 d-flex align-items-end">
-                <button type="submit" class="btn btn-ocean w-100">
-                    <i class="bi bi-plus-lg me-1"></i> Asignar Costo
-                </button>
-            </div>
-        </form>
-    </div>
+    @if(!$periodoCerrado)
+        <div class="ocean-card mb-4">
+            <h5 class="fw-bold fs-6 mb-3 pb-2 border-bottom">
+                <i class="bi bi-plus-circle me-1 text-primary"></i> Asignar Costo a la Orden (Contabiliza en Cuenta 5101)
+            </h5>
+            <form action="{{ route('costos.costos.store', $orden) }}" method="POST" class="row g-3">
+                @csrf
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Fecha *</label>
+                    <input type="date" name="fecha" class="form-control" value="{{ $orden->fecha?->format('Y-m-d') ?? date('Y-m-d') }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Concepto / Cuenta *</label>
+                    <input type="text" name="concepto" class="form-control" placeholder="Ej. 5101-01 Flete aéreo consolidado" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Centro de Costo *</label>
+                    <select name="categoria" class="form-select">
+                        <option value="transporte_externo">Transporte externo (5101-01)</option>
+                        <option value="mano_obra">Gestión / Aduana (5101-02)</option>
+                        <option value="combustible">Combustible local (5101-03)</option>
+                        <option value="mantenimiento">Mantenimiento (5101-03)</option>
+                        <option value="peajes">Peajes (5101-03)</option>
+                        <option value="otros">Empaque y Otros (5101-04)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Clasificación *</label>
+                    <select name="clasificacion" class="form-select">
+                        <option value="directo">Directo Variable</option>
+                        <option value="indirecto">Indirecto Fijo</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Monto ($) *</label>
+                    <input type="number" step="0.01" min="0" name="monto" class="form-control" placeholder="25.00" required>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Evidencia Documental (Trazabilidad)</label>
+                    <select name="evidencia_id" class="form-select">
+                        <option value="">-- Seleccionar documento de respaldo --</option>
+                        @foreach($evidenciasList as $ev)
+                            <option value="{{ $ev->id }}">{{ $ev->codigo }} - {{ $ev->titulo }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Nota / Referencia</label>
+                    <input type="text" name="descripcion" class="form-control" placeholder="Ej. Anexo 2 - FacturaSV">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-ocean w-100">
+                        <i class="bi bi-plus-lg me-1"></i> Asignar y Contabilizar
+                    </button>
+                </div>
+            </form>
+        </div>
+    @else
+        <div class="alert alert-secondary mb-4">
+            <i class="bi bi-lock-fill me-1"></i> Esta orden pertenece a un período contable cerrado; no es posible agregar ni eliminar costos.
+        </div>
+    @endif
 
     {{-- Tabla Detallada de la Hoja de Costos --}}
     <div class="ocean-card p-0 overflow-hidden">
@@ -166,8 +172,8 @@
                             <td class="fw-semibold">{{ $costo->concepto }}</td>
                             <td>{{ $costo->categoria }}</td>
                             <td>
-                                <span class="badge {{ $costo->clasificacion === 'directo_variable' ? 'bg-warning text-dark' : 'bg-secondary' }}">
-                                    {{ $costo->clasificacion === 'directo_variable' ? 'Directo Variable' : 'Indirecto Fijo' }}
+                                <span class="badge {{ $costo->clasificacion === 'directo' ? 'bg-warning text-dark' : 'bg-secondary' }}">
+                                    {{ $costo->clasificacion === 'directo' ? 'Directo Variable' : 'Indirecto Fijo' }}
                                 </span>
                             </td>
                             <td>
@@ -181,14 +187,16 @@
                             </td>
                             <td class="text-end fw-semibold">${{ number_format($costo->monto, 2) }}</td>
                             <td class="text-end">
-                                <form action="{{ route('costos.costos.destroy', $costo) }}" method="POST" class="d-inline"
-                                      onsubmit="return confirm('¿Quitar este costo de la orden?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Quitar">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if(!$periodoCerrado)
+                                    <form action="{{ route('costos.costos.destroy', $costo) }}" method="POST" class="d-inline"
+                                          onsubmit="return confirm('¿Quitar este costo de la orden y del Libro Diario?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Quitar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -202,7 +210,7 @@
                         <td colspan="4">
                             Cargo Indirecto Asignado — Tasa CIS ({{ $escenario === 'alt_a' ? 'Alternativa A: Vehículo Propio' : 'Alternativa B: Flete Subcontratado' }})
                         </td>
-                        <td class="small">Prorrateo CIF mensual</td>
+                        <td class="small">Prorrateo cuentas 61xx</td>
                         <td class="text-end fw-bold">${{ number_format($tasaCisAplicada, 2) }}</td>
                         <td></td>
                     </tr>
