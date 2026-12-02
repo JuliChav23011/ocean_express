@@ -52,4 +52,7 @@ Route::prefix('contabilidad')->name('contabilidad.')->group(function () {
     // aqui el Cierre contable
     Route::get('cierre', [CierreContableController::class, 'index'])->name('cierre.index');
     Route::post('cierre/{periodo}/ejecutar', [CierreContableController::class, 'ejecutar'])->name('cierre.ejecutar');
+
+    //esta es para la generacion del pdf
+    Route::get('/cierre/{periodo}/pdf', [CierreContableController::class, 'descargarPdf'])->name('cierre.pdf');
 });

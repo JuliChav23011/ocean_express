@@ -58,8 +58,39 @@ class ReporteFinancieroController extends Controller
         $pasivos = $saldos->filter(fn($f) => $f['cuenta']->tipo === 'pasivo')->values();
         $patrimonio = $saldos->filter(fn($f) => $f['cuenta']->tipo === 'patrimonio')->values();
 
-        $totalActivos = round($activos->sum('saldo_neto'), 2);
-        $totalPasivos = round($pasivos->sum('saldo_neto'), 2);
+        $totalIngresos = round($saldos->filter(fn($f) => $f['cuenta']->tipo === 'ingreso')->sum('saldo_neto'), 2);
+        $totalCostos = round($saldos->filter(fn($f) => $f['cuenta']->tipo === 'costo')->sum('saldo_neto'), 2);
+        $totalGastos = round($saldos->filter(fn($f) => $f['cuenta']->tipo === 'gasto')->sum('saldo_neto'), 2);
+        $resultadoEjercicio = round($totalIngresos - ($totalCostos + $totalGastos), 2);
+
+        if ($resultadoEjercicio != 0.0) {
+            $codigoResultado = $resultadoEjercicio > 0 ? '3103-01' : '3103-02';
+            $cuentaResultado = CuentaContable::where('empresa_id', $empresa->id)
+                ->where('codigo', $codigoResultado)
+                ->first();
+
+            if ($cuentaResultado) {
+                $patrimonio->push([
+                    'cuenta' => $cuentaResultado,
+                    'debe' => $resultadoEjercicio < 0 ? abs($resultadoEjercicio) : 0.0,
+                    'haber' => $resultadoEjercicio > 0 ? $resultadoEjercicio : 0.0,
+                    'saldo_neto' => $resultadoEjercicio,
+                ]);
+            }
+        }
+
+        $totalActivos = round($activos->sum(function ($f) {
+            return $f['cuenta']->naturaleza === 'deudora'
+                ? $f['saldo_neto']
+                : -$f['saldo_neto'];
+        }), 2);
+
+        $totalPasivos = round($pasivos->sum(function ($f) {
+            return $f['cuenta']->naturaleza === 'acreedora'
+                ? $f['saldo_neto']
+                : -$f['saldo_neto'];
+        }), 2);
+
         $totalPatrimonio = round($patrimonio->sum('saldo_neto'), 2);
         $totalPasivoPatrimonio = round($totalPasivos + $totalPatrimonio, 2);
 
@@ -147,10 +178,7 @@ class ReporteFinancieroController extends Controller
             ->where('estado', 'contabilizado')
             ->when($periodoId, fn($q) => $q->where('periodo_contable_id', $periodoId))
             ->whereHas('detalles.cuentaContable', function ($q) {
-                $q->where('codigo', 'like', '1101%')
-                  ->orWhere('codigo', 'like', '1102%')
-                  ->orWhere('nombre', 'ilike', '%caja%')
-                  ->orWhere('nombre', 'ilike', '%banco%');
+                $q->where('codigo', 'like', '1101%');
             })
             ->orderBy('fecha')
             ->orderBy('id')
@@ -163,12 +191,7 @@ class ReporteFinancieroController extends Controller
         foreach ($asientosEfectivo as $asiento) {
             foreach ($asiento->detalles as $det) {
                 $cta = $det->cuentaContable;
-                $esEfectivo = $cta && (
-                    str_starts_with((string) $cta->codigo, '1101') ||
-                    str_starts_with((string) $cta->codigo, '1102') ||
-                    stripos((string) $cta->nombre, 'caja') !== false ||
-                    stripos((string) $cta->nombre, 'banco') !== false
-                );
+                $esEfectivo = $cta && str_starts_with((string) $cta->codigo, '1101');
 
                 if (!$esEfectivo) {
                     continue;

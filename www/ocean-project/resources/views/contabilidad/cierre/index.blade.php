@@ -8,6 +8,12 @@
             <h1 class="page-title">Cierre Contable de Periodos</h1>
             <p class="page-subtitle mb-0">Verificacion de partidas, resultado del periodo y blqueo historico.</p>
         </div>
+        
+        @if($periodoSeleccionado)
+            <a href="{{ route('contabilidad.cierre.pdf', $periodoSeleccionado) }}" class="btn btn-ocean-outline">
+                <i class="bi bi-file-earmark-pdf me-1"></i> Descargar Expediente PDF ({{ $periodoSeleccionado->nombre }})
+            </a>
+        @endif
     </div>
 
     @include('contabilidad.partials.nav')
