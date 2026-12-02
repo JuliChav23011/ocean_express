@@ -1,4 +1,3 @@
-
 <aside class="ocean-sidebar">
 
     <p class="sidebar-title">Menú principal</p>
@@ -40,5 +39,27 @@
         </a>
 
     </nav>
+
+<!-- CERRAR SESIÓN -->
+@auth
+
+<form action="{{ route('logout') }}"
+      method="POST"
+      class="px-3 mt-4 mb-3">
+
+    @csrf
+
+    <button type="submit"
+            class="btn btn-outline-danger w-100 text-start">
+
+        <i class="bi bi-box-arrow-right me-2"></i>
+        Cerrar sesión
+
+    </button>
+
+</form>
+
+@endauth
+
 
 </aside>
