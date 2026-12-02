@@ -93,4 +93,10 @@ Route::prefix('economia')->name('economia.')->group(function () {
         [\App\Http\Controllers\Economia\VidaEconomicaController::class, 'index']
     )->name('vida.index');
 
+
+    Route::get(
+        'evaluaciones/{evaluacion}/pdf',
+        [\App\Http\Controllers\Economia\ReporteEconomicoController::class, 'evaluacion']
+    )->name('evaluaciones.pdf');
+
 });

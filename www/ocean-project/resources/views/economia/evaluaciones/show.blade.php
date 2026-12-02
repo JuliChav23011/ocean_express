@@ -207,6 +207,15 @@
 
     </div>
 
+
+    <div class="mb-4">
+        <a href="{{ route('economia.evaluaciones.pdf', $evaluacion) }}"
+           class="btn btn-danger">
+            <i class="bi bi-file-earmark-pdf"></i>
+            Descargar reporte PDF
+        </a>
+    </div>
+
     @include('economia.evaluaciones.verificacion')
 
     <a href="{{ route('economia.alternativas.show', $alternativa) }}"
