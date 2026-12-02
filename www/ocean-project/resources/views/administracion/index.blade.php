@@ -44,6 +44,15 @@
             @include('administracion.organizacion.index')
 
         </div>
+        <div
+            class="tab-pane fade"
+            id="verificacion"
+            role="tabpanel"
+            aria-labelledby="verificacion-tab">
+            @can('manage-users')
+                @include('administracion.verificacion.index')
+            @endcan
+        </div>
 
     </div>
 
@@ -54,7 +63,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const parametros = new URLSearchParams(window.location.search);
     const pestaña = parametros.get('tab');
 
-    const pestañasValidas = ['usuarios', 'organizacion'];
+    const pestañasValidas = ['usuarios', 'organizacion', 'verificacion'];
 
     if (pestañasValidas.includes(pestaña)) {
 

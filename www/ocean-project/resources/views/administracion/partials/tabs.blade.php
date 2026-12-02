@@ -16,10 +16,8 @@
                 role="tab"
                 aria-controls="usuarios"
                 aria-selected="true">
-
             <i class="bi bi-people me-2"></i>
             Usuarios y roles
-
         </button>
 
     </li>
@@ -35,12 +33,25 @@
                 role="tab"
                 aria-controls="organizacion"
                 aria-selected="false">
-
             <i class="bi bi-building me-2"></i>
             Organización
 
         </button>
 
+    </li>
+    <li class="nav-item" role="presentation">
+        <button
+            class="nav-link"
+            id="verificacion-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#verificacion"
+            type="button"
+            role="tab"
+            aria-controls="verificacion"
+            aria-selected="false">
+            <i class="bi bi-check2-square me-2"></i>
+            Verificación cruzada
+        </button>
     </li>
 
 </ul>
