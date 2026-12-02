@@ -17,41 +17,48 @@
 
     <div class="ocean-card mb-4">
         <form method="GET" action="{{ route('contabilidad.asientos.index') }}" class="row g-3 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label small fw-semibold">Período Contable</label>
-                <select name="periodo_id" class="form-select">
-                    <option value="">Todos los períodos</option>
-                    @foreach($periodos as $periodo)
-                        <option value="{{ $periodo->id }}" {{ request('periodo_id') == $periodo->id ? 'selected' : '' }}>
-                            {{ $periodo->nombre }} ({{ strtoupper($periodo->estado) }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">Tipo de Asiento</label>
-                <select name="tipo" class="form-select">
-                    <option value="">Todos</option>
-                    <option value="apertura" {{ request('tipo') === 'apertura' ? 'selected' : '' }}>Apertura</option>
-                    <option value="normal" {{ request('tipo') === 'normal' ? 'selected' : '' }}>Normal</option>
-                    <option value="ajuste" {{ request('tipo') === 'ajuste' ? 'selected' : '' }}>Ajuste</option>
-                    <option value="cierre" {{ request('tipo') === 'cierre' ? 'selected' : '' }}>Cierre</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label small fw-semibold">Estado</label>
-                <select name="estado" class="form-select">
-                    <option value="">Todos</option>
-                    <option value="borrador" {{ request('estado') === 'borrador' ? 'selected' : '' }}>Borrador</option>
-                    <option value="contabilizado" {{ request('estado') === 'contabilizado' ? 'selected' : '' }}>Contabilizado</option>
-                    <option value="anulado" {{ request('estado') === 'anulado' ? 'selected' : '' }}>Anulado</option>
-                </select>
-            </div>
-            <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-ocean w-100"><i class="bi bi-filter"></i> Filtrar</button>
-                <a href="{{ route('contabilidad.asientos.index') }}" class="btn btn-outline-secondary" title="Limpiar"><i class="bi bi-x-lg"></i></a>
-            </div>
-        </form>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label small fw-semibold">Periodo Contable</label>
+        <select name="periodo_id" class="form-select">
+            <option value="">Todos los periodos</option>
+            @foreach($periodos as $periodo)
+                <option value="{{ $periodo->id }}" {{ (string) request('periodo_id') === (string) $periodo->id ? 'selected' : '' }}>
+                    {{ $periodo->nombre }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label small fw-semibold">Tipo de Asiento</label>
+        <select name="tipo" class="form-select">
+            <option value="">Todos</option>
+            <option value="apertura" {{ request('tipo') === 'apertura' ? 'selected' : '' }}>Apertura</option>
+            <option value="normal" {{ request('tipo') === 'normal' ? 'selected' : '' }}>Normal</option>
+            <option value="ajuste" {{ request('tipo') === 'ajuste' ? 'selected' : '' }}>Ajuste</option>
+            <option value="cierre" {{ request('tipo') === 'cierre' ? 'selected' : '' }}>Cierre</option>
+        </select>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label small fw-semibold">Estado</label>
+        <select name="estado" class="form-select">
+            <option value="">Todos</option>
+            <option value="borrador" {{ request('estado') === 'borrador' ? 'selected' : '' }}>Borrador</option>
+            <option value="contabilizado" {{ request('estado') === 'contabilizado' ? 'selected' : '' }}>Contabilizado</option>
+            <option value="anulado" {{ request('estado') === 'anulado' ? 'selected' : '' }}>Anulado</option>
+        </select>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-ocean flex-grow-1 text-nowrap">
+            <i class="bi bi-funnel me-1"></i> Filtrar
+        </button>
+        <a href="{{ route('contabilidad.asientos.index') }}" class="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" title="Limpiar">
+            <i class="bi bi-x-lg"></i>
+        </a>
+    </div>
+</form>
     </div>
 
     <div class="ocean-card p-0 overflow-hidden">

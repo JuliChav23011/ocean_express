@@ -61,27 +61,52 @@ class LibrosContablesController extends Controller
 
         $cuentaSeleccionada = $cuentaId
             ? $cuentas->firstWhere('id', (int) $cuentaId)
-            : $cuentas->firstWhere('permite_movimientos', true);
+            : null;
 
-        $movimientosMayor = collect();
-        $saldoInicialCuenta = 0.0;
+        $queryMov = DetalleAsiento::with(['asientoContable.periodoContable', 'cuentaContable'])
+            ->whereHas('asientoContable', function ($q) use ($empresa, $periodoId) {
+                $q->where('empresa_id', $empresa->id)
+                  ->where('estado', 'contabilizado');
+
+                if ($periodoId) {
+                    $q->where('periodo_contable_id', $periodoId);
+                }
+            });
 
         if ($cuentaSeleccionada) {
-            $queryMov = DetalleAsiento::with(['asientoContable.periodoContable', 'cuentaContable'])
-                ->where('cuenta_contable_id', $cuentaSeleccionada->id)
-                ->whereHas('asientoContable', function ($q) use ($empresa, $periodoId) {
-                    $q->where('empresa_id', $empresa->id)
-                      ->where('estado', 'contabilizado');
-
-                    if ($periodoId) {
-                        $q->where('periodo_contable_id', $periodoId);
-                    }
-                });
-
-            $movimientosMayor = $queryMov->get()->sortBy(function ($det) {
-                return ($det->asientoContable->fecha?->format('Y-m-d') ?? '') . '-' . str_pad((string) $det->asiento_contable_id, 8, '0', STR_PAD_LEFT) . '-' . str_pad((string) $det->id, 8, '0', STR_PAD_LEFT);
-            })->values();
+            $queryMov->where('cuenta_contable_id', $cuentaSeleccionada->id);
         }
+
+        $todosMovimientos = $queryMov->get()->sortBy(function ($det) {
+            return ($det->asientoContable->fecha?->format('Y-m-d') ?? '') . '-' . str_pad((string) $det->asiento_contable_id, 8, '0', STR_PAD_LEFT) . '-' . str_pad((string) $det->id, 8, '0', STR_PAD_LEFT);
+        })->values();
+
+        $movimientosPorCuenta = $todosMovimientos->groupBy('cuenta_contable_id');
+
+        $cuentasMayorizadas = collect();
+
+        if ($cuentaSeleccionada) {
+            $cuentasMayorizadas->push([
+                'cuenta' => $cuentaSeleccionada,
+                'movimientos' => $movimientosPorCuenta->get($cuentaSeleccionada->id, collect()),
+            ]);
+        } else {
+            foreach ($cuentas->where('permite_movimientos', true) as $cta) {
+                $movs = $movimientosPorCuenta->get($cta->id, collect());
+                if ($movs->isNotEmpty()) {
+                    $cuentasMayorizadas->push([
+                        'cuenta' => $cta,
+                        'movimientos' => $movs,
+                    ]);
+                }
+            }
+        }
+
+        $movimientosMayor = $cuentaSeleccionada
+            ? $movimientosPorCuenta->get($cuentaSeleccionada->id, collect())
+            : $todosMovimientos;
+
+        $saldoInicialCuenta = 0.0;
 
         return view('contabilidad.libros.mayor', compact(
             'empresa',
@@ -90,6 +115,7 @@ class LibrosContablesController extends Controller
             'periodoId',
             'cuentaId',
             'cuentaSeleccionada',
+            'cuentasMayorizadas',
             'movimientosMayor',
             'saldoInicialCuenta'
         ));
