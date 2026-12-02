@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Economia\ComparacionEconomicaController;
+
+use App\Http\Controllers\Economia\EvaluacionFiscalController;
+
 use App\Http\Controllers\Economia\DepreciacionController;
 
 use Illuminate\Support\Facades\Route;
@@ -59,5 +63,40 @@ Route::prefix('economia')->name('economia.')->group(function () {
 
     Route::get('/depreciacion/{alternativa}', [DepreciacionController::class, 'show'])
         ->name('depreciacion.show');
+
+
+    Route::get('/evaluacion-fiscal/{alternativa}', [EvaluacionFiscalController::class, 'show'])
+        ->name('fiscal.show');
+
+    Route::post('/evaluacion-fiscal/{alternativa}', [EvaluacionFiscalController::class, 'store'])
+        ->name('fiscal.store');
+
+
+    Route::get('comparacion', [ComparacionEconomicaController::class, 'index'])
+        ->name('comparacion.index');
+
+
+    Route::post(
+        'evaluaciones/{evaluacion}/verificar',
+        [EvaluacionEconomicaController::class, 'verificar']
+    )->name('evaluaciones.verificar');
+
+
+    Route::get(
+        'factores',
+        [\App\Http\Controllers\Economia\FactoresFinancierosController::class, 'index']
+    )->name('factores.index');
+
+
+    Route::get(
+        'vida-economica',
+        [\App\Http\Controllers\Economia\VidaEconomicaController::class, 'index']
+    )->name('vida.index');
+
+
+    Route::get(
+        'evaluaciones/{evaluacion}/pdf',
+        [\App\Http\Controllers\Economia\ReporteEconomicoController::class, 'evaluacion']
+    )->name('evaluaciones.pdf');
 
 });

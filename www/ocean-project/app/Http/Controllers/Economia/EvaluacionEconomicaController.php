@@ -76,4 +76,34 @@ class EvaluacionEconomicaController extends Controller
             compact('evaluacion')
         );
     }
+
+    public function verificar(
+        \App\Http\Requests\Economia\VerificacionEconomicaRequest $request,
+        EvaluacionEconomica $evaluacion,
+        \App\Services\Economia\VerificacionEconomicaService $servicio
+    ) {
+        $datos = $request->validated();
+
+        $correcta = $servicio->verificar($evaluacion, $datos);
+
+        $evaluacion->update([
+            'vpn_manual' => $datos['vpn_manual'] ?? null,
+            'tir_manual' => $datos['tir_manual'] ?? null,
+            'caue_manual' => $datos['caue_manual'] ?? null,
+            'bc_manual' => $datos['bc_manual'] ?? null,
+            'observaciones_verificacion' => $datos['observaciones_verificacion'],
+            'verificacion_correcta' => $correcta,
+        ]);
+
+        return redirect()->route(
+            'economia.evaluaciones.show',
+            $evaluacion
+        )->with(
+            'success',
+            $correcta
+                ? 'Verificacion cruzada correcta.'
+                : 'Verificacion guardada con diferencias.'
+        );
+    }
+
 }
