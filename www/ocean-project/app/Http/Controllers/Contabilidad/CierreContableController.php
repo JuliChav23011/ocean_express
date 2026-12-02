@@ -23,9 +23,21 @@ class CierreContableController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $periodoSeleccionado = $request->filled('periodo_id')
-            ? PeriodoContable::where('empresa_id', $empresa->id)->find($request->periodo_id)
-            : $periodos->firstWhere('estado', 'abierto') ?? $periodos->first();
+        if ($request->filled('periodo_id')) {
+            session(['contabilidad_periodo_id' => $request->integer('periodo_id')]);
+        }
+
+        $periodoIdSesion = session('contabilidad_periodo_id');
+
+        $periodoSeleccionado = ($periodoIdSesion
+                ? PeriodoContable::where('empresa_id', $empresa->id)->find($periodoIdSesion)
+                : null)
+            ?? $periodos->firstWhere('estado', 'abierto')
+            ?? $periodos->first();
+
+        if ($periodoSeleccionado && !session()->has('contabilidad_periodo_id')) {
+            session(['contabilidad_periodo_id' => $periodoSeleccionado->id]);
+        }
 
         $resumen = [
             'borradores' => 0,
@@ -205,6 +217,8 @@ class CierreContableController extends Controller
 
                 $periodo->update(['estado' => 'cerrado']);
             });
+
+            session(['contabilidad_periodo_id' => $periodo->id]);
 
             return redirect()->route('contabilidad.cierre.index', ['periodo_id' => $periodo->id])
                 ->with('success', "El periodo {$periodo->nombre} se cerro correctamente. Ya puedes descargar el expediente PDF.");
