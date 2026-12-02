@@ -78,9 +78,9 @@
                         @if ($ultimaActualizacion)
 
                             {{ \Carbon\Carbon::parse(
-                                $ultimaActualizacion
-                            )->format('d/m/Y h:i A') }}
-
+                                $ultimaActualizacion,
+                                'UTC'
+                            )->setTimezone('America/El_Salvador')->format('d/m/Y h:i A') }}
                         @else
                             Sin registros
                         @endif
@@ -304,9 +304,10 @@
                             </div>
 
                             <small class="text-muted">
-                                {{ \Carbon\Carbon::parse(
-                                    $actividad['fecha']
-                                )->format('d/m/Y h:i A') }}
+                               {{ \Carbon\Carbon::parse(
+                                    $actividad['fecha'],
+                                    'UTC'
+                                )->setTimezone('America/El_Salvador')->format('d/m/Y h:i A') }} 
                             </small>
 
                         </div>
