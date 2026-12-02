@@ -20,6 +20,31 @@
             <div class="card shadow-sm h-100">
                 <div class="card-body">
 
+                    <i class="bi bi-calculator fs-1 text-primary"></i>
+
+                    <h5 class="card-title mt-3">
+                        Factores financieros
+                    </h5>
+
+                    <p class="card-text text-muted">
+                        Valor del dinero en el tiempo y equivalencias.
+                    </p>
+
+                    <a href="{{ route('economia.factores.index') }}"
+                       class="btn btn-primary">
+                        Calcular factores
+                    </a>
+
+                </div>
+            </div>
+        </div>
+
+
+
+        <div class="col-md-6 col-xl-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+
                     <i class="bi bi-clipboard-data fs-1 text-primary"></i>
 
                     <h5 class="card-title mt-3">

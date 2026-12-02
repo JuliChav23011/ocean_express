@@ -81,4 +81,10 @@ Route::prefix('economia')->name('economia.')->group(function () {
         [EvaluacionEconomicaController::class, 'verificar']
     )->name('evaluaciones.verificar');
 
+
+    Route::get(
+        'factores',
+        [\App\Http\Controllers\Economia\FactoresFinancierosController::class, 'index']
+    )->name('factores.index');
+
 });
