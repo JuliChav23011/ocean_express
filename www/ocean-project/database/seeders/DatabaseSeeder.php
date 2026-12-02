@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             OceanExpressSeeder::class,
             AdministradorSeeder::class,
             EconomiaSeeder::class,
+            CostosNoviembreSeeder::class,
         ]);
     }
 }
