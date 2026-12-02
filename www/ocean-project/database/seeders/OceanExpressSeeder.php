@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Administracion\Evidencia;
 use App\Models\Contabilidad\AsientoContable;
 use App\Models\Contabilidad\CuentaContable;
 use App\Models\Contabilidad\PeriodoContable;
@@ -160,43 +159,6 @@ class OceanExpressSeeder extends Seeder
             );
             $mapaCuentas[$codigo] = $cuenta;
         }
-
-        // Evidencias documentales de campo
-        Evidencia::firstOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'EV-001'],
-            [
-                'titulo' => 'Carta de Autorización Ocean Express',
-                'descripcion' => 'Anexo A firmado por Milena Vanessa Amaya Castillo autorizando uso académico de datos.',
-                'tipo' => 'autorizacion',
-                'fecha_documento' => '2026-10-20',
-                'emisor' => 'Ocean Express',
-                'verificada' => true,
-            ]
-        );
-
-        Evidencia::firstOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'EV-002'],
-            [
-                'titulo' => 'Reporte Ejecutivo DTE FacturaSV - Septiembre 2026',
-                'descripcion' => 'Resumen fiscal DTE: Ventas netas $3,916.88 + IVA Débito Fiscal $509.16 = $4,426.04.',
-                'tipo' => 'factura',
-                'fecha_documento' => '2026-10-03',
-                'emisor' => 'FacturaSV / Ministerio de Hacienda',
-                'verificada' => true,
-            ]
-        );
-
-        Evidencia::firstOrCreate(
-            ['empresa_id' => $empresa->id, 'codigo' => 'EV-003'],
-            [
-                'titulo' => 'Cuadernos de Control Diario de Envíos y Ventas',
-                'descripcion' => 'Anotaciones físicas de recepción de paquetes por libra y ventas de Ocean Blu Store.',
-                'tipo' => 'registro_contable',
-                'fecha_documento' => '2026-09-30',
-                'emisor' => 'Ocean Express Usulután',
-                'verificada' => true,
-            ]
-        );
 
         // Las 4 partidas oficiales de Septiembre 2026
         if (AsientoContable::where('empresa_id', $empresa->id)->count() === 0) {
