@@ -87,4 +87,10 @@ Route::prefix('economia')->name('economia.')->group(function () {
         [\App\Http\Controllers\Economia\FactoresFinancierosController::class, 'index']
     )->name('factores.index');
 
+
+    Route::get(
+        'vida-economica',
+        [\App\Http\Controllers\Economia\VidaEconomicaController::class, 'index']
+    )->name('vida.index');
+
 });
