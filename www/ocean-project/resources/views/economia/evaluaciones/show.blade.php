@@ -179,6 +179,8 @@
 
                 @if($evaluacion->verificacion_correcta)
                     <span class="badge bg-success">Verificada</span>
+                @elseif($evaluacion->observaciones_verificacion !== null)
+                    <span class="badge bg-danger">Con diferencias</span>
                 @else
                     <span class="badge bg-warning text-dark">
                         Pendiente
@@ -204,6 +206,8 @@
         </div>
 
     </div>
+
+    @include('economia.evaluaciones.verificacion')
 
     <a href="{{ route('economia.alternativas.show', $alternativa) }}"
        class="btn btn-primary">

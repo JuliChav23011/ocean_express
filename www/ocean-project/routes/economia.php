@@ -75,4 +75,10 @@ Route::prefix('economia')->name('economia.')->group(function () {
     Route::get('comparacion', [ComparacionEconomicaController::class, 'index'])
         ->name('comparacion.index');
 
+
+    Route::post(
+        'evaluaciones/{evaluacion}/verificar',
+        [EvaluacionEconomicaController::class, 'verificar']
+    )->name('evaluaciones.verificar');
+
 });
