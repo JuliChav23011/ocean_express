@@ -5,8 +5,7 @@ namespace App\Http\Controllers\Economia;
 use App\Http\Controllers\Controller;
 use App\Models\Empresa;
 use App\Models\Economia\EstudioInversion;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use App\Http\Requests\Economia\EstudioInversionRequest;
 
 class EstudioInversionController extends Controller
 {
@@ -26,9 +25,9 @@ class EstudioInversionController extends Controller
         return view('economia.estudios.create', compact('empresas'));
     }
 
-    public function store(Request $request)
+    public function store(EstudioInversionRequest $request)
     {
-        $datos = $this->validar($request);
+        $datos = $request->validated();
 
         EstudioInversion::create($datos);
 
@@ -55,10 +54,10 @@ class EstudioInversionController extends Controller
     }
 
     public function update(
-        Request $request,
+        EstudioInversionRequest $request,
         EstudioInversion $estudio
     ) {
-        $datos = $this->validar($request, $estudio);
+        $datos = $request->validated();
 
         $estudio->update($datos);
 
@@ -81,44 +80,5 @@ class EstudioInversionController extends Controller
         return redirect()
             ->route('economia.estudios.index')
             ->with('success', 'Estudio eliminado correctamente.');
-    }
-
-    private function validar(
-        Request $request,
-        ?EstudioInversion $estudio = null
-    ): array {
-        $codigoUnico = Rule::unique(
-            'estudios_inversion',
-            'codigo'
-        )->where('empresa_id', $request->input('empresa_id'));
-
-        if ($estudio) {
-            $codigoUnico->ignore($estudio->id);
-        }
-
-        return $request->validate([
-            'empresa_id' => [
-                'required',
-                'exists:empresas,id'
-            ],
-            'codigo' => [
-                'required',
-                'string',
-                'max:30',
-                $codigoUnico
-            ],
-            'nombre' => 'required|string|max:200',
-            'descripcion' => 'nullable|string',
-            'objetivo' => 'nullable|string',
-            'fecha_estudio' => 'required|date',
-            'horizonte_anios' => 'required|integer|min:1',
-            'tasa_descuento' => 'required|numeric|min:0|max:9999.9999',
-            'tasa_impuesto' => 'required|numeric|min:0|max:100',
-            'tasa_inflacion' => 'required|numeric|min:0|max:9999.9999',
-            'moneda' => 'required|string|size:3',
-            'estado' => 'required|in:borrador,en_evaluacion,finalizado',
-            'supuestos' => 'nullable|string',
-            'observaciones' => 'nullable|string',
-        ]);
     }
 }
