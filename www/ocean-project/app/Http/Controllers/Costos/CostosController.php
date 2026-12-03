@@ -13,6 +13,8 @@ use App\Models\Costos\OrdenServicio;
 use App\Models\Empresa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CostosController extends Controller
 {
@@ -27,6 +29,13 @@ class CostosController extends Controller
             $seleccionado = (clone $query)->find($request->integer('periodo_id'));
             if ($seleccionado) {
                 return $seleccionado;
+            }
+        }
+
+        if ($request->session()->has('contabilidad_periodo_id')) {
+            $sesion = (clone $query)->find($request->session()->get('contabilidad_periodo_id'));
+            if ($sesion) {
+                return $sesion;
             }
         }
 
@@ -61,6 +70,7 @@ class CostosController extends Controller
                 ->join('cuentas_contables', 'cuentas_contables.id', '=', 'detalles_asientos.cuenta_contable_id')
                 ->where('asientos_contables.periodo_contable_id', $periodo->id)
                 ->where('asientos_contables.estado', 'contabilizado')
+                ->where('asientos_contables.tipo', '!=', 'cierre')
                 ->where('cuentas_contables.codigo', 'like', '61%')
                 ->groupBy('cuentas_contables.codigo', 'cuentas_contables.nombre')
                 ->orderBy('cuentas_contables.codigo')
@@ -109,6 +119,100 @@ class CostosController extends Controller
         };
     }
 
+    /** Evita alterar asientos vinculados a períodos cerrados o inexistentes. */
+    private function verificarAsientosEditables(int $empresaId, string $numero): void
+    {
+        $asientos = AsientoContable::where('empresa_id', $empresaId)
+            ->where('numero_asiento', $numero)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($asientos as $asiento) {
+            $periodo = PeriodoContable::find($asiento->periodo_contable_id);
+            if (!$periodo || $periodo->estado !== 'abierto') {
+                throw new \RuntimeException('Existe un asiento de esta operación en un período no abierto. No se modificó nada.');
+            }
+        }
+    }
+
+    /** Crea o reemplaza el asiento de ingreso; monto cero significa sin asiento. */
+    private function sincronizarAsientoOrden(OrdenServicio $orden, PeriodoContable $periodo): void
+    {
+        $numero = 'OS-' . $orden->id;
+        $this->verificarAsientosEditables($orden->empresa_id, $numero);
+
+        $asientos = AsientoContable::where('empresa_id', $orden->empresa_id)
+            ->where('numero_asiento', $numero)
+            ->lockForUpdate()
+            ->get();
+
+        if ($asientos->count() > 1) {
+            throw new \RuntimeException('Hay asientos duplicados para esta orden. Requiere revisión contable.');
+        }
+
+        $asiento = $asientos->first();
+        $ingreso = round((float) $orden->ingreso_total, 2);
+
+        if ($ingreso <= 0) {
+            if ($asiento) {
+                $asiento->delete();
+            }
+            return;
+        }
+
+        $caja = $this->resolverCuentaContable($orden->empresa_id, '1101-01', '1101');
+        $ingresos = $this->resolverCuentaContable($orden->empresa_id, '4101-04', '4101');
+        if (!$caja || !$ingresos) {
+            throw new \RuntimeException('Faltan las cuentas contables de caja o ingresos.');
+        }
+
+        $datos = [
+            'empresa_id' => $orden->empresa_id,
+            'periodo_contable_id' => $periodo->id,
+            'numero_asiento' => $numero,
+            'fecha' => $orden->fecha,
+            'concepto' => "Ingreso por Orden de Servicio {$orden->numero_orden} - {$orden->cliente}",
+            'tipo' => 'normal',
+            'estado' => 'contabilizado',
+            'referencia_documento' => $orden->numero_orden,
+        ];
+
+        if ($asiento) {
+            $asiento->update($datos);
+            $asiento->detalles()->delete();
+        } else {
+            $asiento = AsientoContable::create($datos);
+        }
+
+        $asiento->detalles()->createMany([
+            [
+                'cuenta_contable_id' => $caja->id,
+                'descripcion' => "Cobro orden {$orden->numero_orden}",
+                'debe' => $ingreso,
+                'haber' => 0,
+            ],
+            [
+                'cuenta_contable_id' => $ingresos->id,
+                'descripcion' => "Servicio logístico {$orden->numero_orden} ({$orden->cliente})",
+                'debe' => 0,
+                'haber' => $ingreso,
+            ],
+        ]);
+    }
+
+    private function errorContable(\Throwable $e)
+    {
+        if (!($e instanceof \RuntimeException)) {
+            Log::error('Error en módulo Costos', ['exception' => $e]);
+        }
+
+        return back()->withInput()->withErrors([
+            'contabilidad' => $e instanceof \RuntimeException
+                ? $e->getMessage()
+                : 'No se pudo completar la operación. Revisá el registro de errores de Laravel.',
+        ]);
+    }
+
     public function index(Request $request)
     {
         $empresa = Empresa::first();
@@ -121,6 +225,7 @@ class CostosController extends Controller
         $periodoActivo = $this->obtenerPeriodoSeleccionado($request, $empresa?->id);
 
         $ordenesQuery = OrdenServicio::with('costos')
+            ->when($empresa, fn ($q) => $q->where('empresa_id', $empresa->id))
             ->orderByDesc('fecha')
             ->orderByDesc('id');
 
@@ -129,6 +234,10 @@ class CostosController extends Controller
                 $periodoActivo->fecha_inicio->toDateString(),
                 $periodoActivo->fecha_fin->toDateString(),
             ]);
+        }
+
+        if (!$periodoActivo) {
+            $ordenesQuery->whereRaw('1 = 0');
         }
 
         $ordenes = $ordenesQuery->get();
@@ -186,164 +295,173 @@ class CostosController extends Controller
         ));
     }
 
+    private function mensajesValidacion(): array
+    {
+        return [
+            'required' => 'El campo :attribute es obligatorio.',
+            'string' => 'El campo :attribute debe contener texto.',
+            'date' => 'Ingresá una fecha válida.',
+            'numeric' => 'El campo :attribute debe ser un número válido.',
+            'integer' => 'El campo :attribute debe ser un número entero.',
+            'min' => 'El campo :attribute no puede ser negativo.',
+            'max.string' => 'El campo :attribute no puede superar :max caracteres.',
+            'decimal' => 'El campo :attribute debe tener como máximo dos decimales.',
+            'in' => 'El valor seleccionado para :attribute no es válido.',
+            'unique' => 'El valor de :attribute ya está registrado.',
+            'exists' => 'La evidencia seleccionada no existe.',
+        ];
+    }
+
+    private function atributosValidacion(): array
+    {
+        return [
+            'numero_orden' => 'número de orden',
+            'fecha' => 'fecha',
+            'cliente' => 'cliente',
+            'descripcion' => 'descripción',
+            'ingreso_total' => 'ingreso total',
+            'estado' => 'estado',
+            'concepto' => 'concepto',
+            'categoria' => 'categoría',
+            'clasificacion' => 'clasificación',
+            'monto' => 'monto',
+            'evidencia_id' => 'evidencia',
+        ];
+    }
+
     public function storeOrden(Request $request)
     {
-        $data = $request->validate([
-            'numero_orden' => 'required|string|max:30',
-            'fecha' => 'required|date',
-            'cliente' => 'required|string|max:255',
-            'descripcion' => 'nullable|string',
-            'ingreso_total' => 'required|numeric|min:0',
-            'estado' => 'required|string|max:255',
-        ]);
-
-        $empresaId = Empresa::first()?->id ?? 1;
-        $periodo = $this->buscarPeriodoPorFecha($data['fecha'], $empresaId);
-
-        if (!$periodo) {
-            return back()->withInput()->withErrors([
-                'fecha' => 'No existe un período contable creado en Contabilidad para la fecha seleccionada.',
-            ]);
+        $empresaId = Empresa::first()?->id;
+        if (!$empresaId) {
+            return back()->withInput()->withErrors(['empresa' => 'No existe una empresa configurada.']);
         }
 
-        if ($periodo->estado === 'cerrado') {
+        $data = $request->validate([
+            'numero_orden' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('ordenes_servicio', 'numero_orden')->where('empresa_id', $empresaId),
+            ],
+            'fecha' => 'required|date',
+            'cliente' => 'required|string|max:255',
+            'descripcion' => 'required|string|max:2000',
+            'ingreso_total' => 'required|numeric|min:0|decimal:0,2',
+            'estado' => 'required|in:pendiente,en_proceso,finalizada,cancelada',
+        ], $this->mensajesValidacion(), $this->atributosValidacion());
+
+        $periodo = $this->buscarPeriodoPorFecha($data['fecha'], $empresaId);
+        if (!$periodo || $periodo->estado !== 'abierto') {
             return back()->withInput()->withErrors([
-                'fecha' => "El período {$periodo->nombre} ya está cerrado y no admite nuevas órdenes.",
+                'fecha' => 'La fecha debe pertenecer a un período contable abierto.',
             ]);
         }
 
         $data['empresa_id'] = $empresaId;
 
-        DB::transaction(function () use ($data, $empresaId, $periodo) {
-            $orden = OrdenServicio::create($data);
-
-            if ((float) $orden->ingreso_total > 0) {
-                $cuentaCaja = $this->resolverCuentaContable($empresaId, '1101-01', '1101');
-                $cuentaIngreso = $this->resolverCuentaContable($empresaId, '4101-04', '4101');
-
-                if ($cuentaCaja && $cuentaIngreso) {
-                    $asiento = AsientoContable::create([
-                        'empresa_id' => $empresaId,
-                        'periodo_contable_id' => $periodo->id,
-                        'numero_asiento' => 'OS-' . $orden->id,
-                        'fecha' => $orden->fecha,
-                        'concepto' => "Ingreso por Orden de Servicio {$orden->numero_orden} - {$orden->cliente}",
-                        'tipo' => 'normal',
-                        'estado' => 'contabilizado',
-                        'referencia_documento' => $orden->numero_orden,
-                    ]);
-
-                    $asiento->detalles()->createMany([
-                        [
-                            'cuenta_contable_id' => $cuentaCaja->id,
-                            'descripcion' => "Cobro orden {$orden->numero_orden}",
-                            'debe' => $orden->ingreso_total,
-                            'haber' => 0,
-                        ],
-                        [
-                            'cuenta_contable_id' => $cuentaIngreso->id,
-                            'descripcion' => "Servicio logístico {$orden->numero_orden} ({$orden->cliente})",
-                            'debe' => 0,
-                            'haber' => $orden->ingreso_total,
-                        ],
-                    ]);
-                }
-            }
-        });
+        try {
+            DB::transaction(function () use ($data, $periodo) {
+                $orden = OrdenServicio::create($data);
+                $this->sincronizarAsientoOrden($orden, $periodo);
+            });
+        } catch (\Throwable $e) {
+            return $this->errorContable($e);
+        }
 
         return redirect()->route('costos.index', ['tab' => 'ordenes', 'periodo_id' => $periodo->id])
-            ->with('success', 'Orden registrada y contabilizada en el Libro Diario.');
+            ->with('success', 'Orden registrada y asiento de ingreso sincronizado, cuando corresponde.');
     }
 
     public function updateOrden(Request $request, OrdenServicio $orden)
     {
         $periodoActual = $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id);
-        if ($periodoActual && $periodoActual->estado === 'cerrado') {
-            return back()->withErrors([
-                'estado' => 'El período contable de esta orden está cerrado y no permite ediciones.',
-            ]);
+        if (!$periodoActual || $periodoActual->estado !== 'abierto') {
+            return back()->withErrors(['fecha' => 'El período actual no está abierto.']);
         }
 
         $data = $request->validate([
-            'numero_orden' => 'required|string|max:30',
+            'numero_orden' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('ordenes_servicio', 'numero_orden')
+                    ->where('empresa_id', $orden->empresa_id)
+                    ->ignore($orden->id),
+            ],
             'fecha' => 'required|date',
             'cliente' => 'required|string|max:255',
-            'descripcion' => 'nullable|string',
-            'ingreso_total' => 'required|numeric|min:0',
-            'estado' => 'required|string|max:255',
-        ]);
+            'descripcion' => 'required|string|max:2000',
+            'ingreso_total' => 'required|numeric|min:0|decimal:0,2',
+            'estado' => 'required|in:pendiente,en_proceso,finalizada,cancelada',
+        ], $this->mensajesValidacion(), $this->atributosValidacion());
 
         $nuevoPeriodo = $this->buscarPeriodoPorFecha($data['fecha'], $orden->empresa_id);
-        if (!$nuevoPeriodo || $nuevoPeriodo->estado === 'cerrado') {
+        if (!$nuevoPeriodo || $nuevoPeriodo->estado !== 'abierto') {
+            return back()->withInput()->withErrors(['fecha' => 'La nueva fecha debe pertenecer a un período abierto.']);
+        }
+
+        if ($periodoActual->id !== $nuevoPeriodo->id && $orden->costos()->exists()) {
             return back()->withInput()->withErrors([
-                'fecha' => 'La fecha seleccionada no pertenece a un período contable abierto.',
+                'fecha' => 'No se puede trasladar a otro período una orden que tiene costos asociados.',
             ]);
         }
 
-        DB::transaction(function () use ($orden, $data, $nuevoPeriodo) {
-            $orden->update($data);
-
-            $asiento = AsientoContable::where('empresa_id', $orden->empresa_id)
-                ->where('numero_asiento', 'OS-' . $orden->id)
-                ->first();
-
-            if ($asiento) {
-                $asiento->update([
-                    'periodo_contable_id' => $nuevoPeriodo->id,
-                    'fecha' => $orden->fecha,
-                    'concepto' => "Ingreso por Orden de Servicio {$orden->numero_orden} - {$orden->cliente}",
-                    'referencia_documento' => $orden->numero_orden,
-                ]);
-                $asiento->detalles()->where('debe', '>', 0)->update(['debe' => $orden->ingreso_total]);
-                $asiento->detalles()->where('haber', '>', 0)->update(['haber' => $orden->ingreso_total]);
-            }
-        });
+        try {
+            DB::transaction(function () use ($orden, $data, $nuevoPeriodo) {
+                $orden->update($data);
+                $this->sincronizarAsientoOrden($orden, $nuevoPeriodo);
+            });
+        } catch (\Throwable $e) {
+            return $this->errorContable($e);
+        }
 
         return redirect()->route('costos.index', ['tab' => 'ordenes', 'periodo_id' => $nuevoPeriodo->id])
-            ->with('success', 'Orden de servicio y su asiento contable actualizados.');
+            ->with('success', 'Orden y asiento de ingreso sincronizados correctamente.');
     }
 
     public function destroyOrden(OrdenServicio $orden)
     {
         $periodo = $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id);
-        if ($periodo && $periodo->estado === 'cerrado') {
-            return back()->withErrors([
-                'estado' => 'No se puede eliminar una orden de un período contable cerrado.',
-            ]);
+        if (!$periodo || $periodo->estado !== 'abierto') {
+            return back()->withErrors(['fecha' => 'No se puede eliminar una orden fuera de un período abierto.']);
         }
 
-        DB::transaction(function () use ($orden) {
-            $numerosAsiento = ['OS-' . $orden->id];
-            foreach ($orden->costos as $costo) {
-                $numerosAsiento[] = 'CS-' . $costo->id;
-            }
+        if ($orden->costos()->exists()) {
+            return back()->withErrors(['orden' => 'La orden tiene costos. Revisalos antes de eliminarla.']);
+        }
 
-            AsientoContable::where('empresa_id', $orden->empresa_id)
-                ->whereIn('numero_asiento', $numerosAsiento)
-                ->delete();
+        try {
+            DB::transaction(function () use ($orden) {
+                $numero = 'OS-' . $orden->id;
+                $this->verificarAsientosEditables($orden->empresa_id, $numero);
+                AsientoContable::where('empresa_id', $orden->empresa_id)
+                    ->where('numero_asiento', $numero)
+                    ->delete();
+                $orden->delete();
+            });
+        } catch (\Throwable $e) {
+            return $this->errorContable($e);
+        }
 
-            $orden->delete();
-        });
-
-        return redirect()->route('costos.index', ['tab' => 'ordenes', 'periodo_id' => $periodo?->id])
-            ->with('success', 'Orden de servicio y sus registros contables eliminados.');
+        return redirect()->route('costos.index', ['tab' => 'ordenes', 'periodo_id' => $periodo->id])
+            ->with('success', 'Orden y asiento de ingreso eliminados.');
     }
 
     public function hojaCostos(Request $request, OrdenServicio $orden)
     {
         $orden->load('costos');
         $periodoOrden = $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id);
-        $periodoCerrado = !$periodoOrden || $periodoOrden->estado === 'cerrado';
+        $periodoCerrado = !$periodoOrden || $periodoOrden->estado !== 'abierto';
 
         $evidencias = DB::table('evidencias')->get()->keyBy('id');
         $evidenciasList = DB::table('evidencias')->select('id', 'codigo', 'titulo')->get();
 
         $totalOrdenesPeriodo = $periodoOrden
-            ? OrdenServicio::whereBetween('fecha', [
+            ? OrdenServicio::where('empresa_id', $orden->empresa_id)->whereBetween('fecha', [
                 $periodoOrden->fecha_inicio->toDateString(),
                 $periodoOrden->fecha_fin->toDateString(),
             ])->count()
-            : OrdenServicio::count();
+            : OrdenServicio::where('empresa_id', $orden->empresa_id)->count();
 
         $datosCis = $this->calcularDatosCisReales($periodoOrden, $totalOrdenesPeriodo);
         $escenario = $request->get('escenario', 'alt_b');
@@ -374,7 +492,7 @@ class CostosController extends Controller
     public function storeCosto(Request $request, OrdenServicio $orden)
     {
         $periodo = $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id);
-        if (!$periodo || $periodo->estado === 'cerrado') {
+        if (!$periodo || $periodo->estado !== 'abierto') {
             return back()->withErrors([
                 'fecha' => 'No se pueden asignar costos a una orden de un período contable cerrado.',
             ]);
@@ -383,24 +501,45 @@ class CostosController extends Controller
         $data = $request->validate([
             'fecha' => 'required|date',
             'concepto' => 'required|string|max:150',
-            'categoria' => 'required|string|max:255',
+            'categoria' => 'required|in:combustible,mano_obra,transporte_externo,mantenimiento,peajes,otros',
             'clasificacion' => 'required|in:directo,indirecto',
-            'monto' => 'required|numeric|min:0',
+            'monto' => 'required|numeric|min:0|decimal:0,2',
             'evidencia_id' => 'nullable|integer|exists:evidencias,id',
             'descripcion' => 'nullable|string',
-        ]);
+        ], $this->mensajesValidacion(), $this->atributosValidacion());
+
+        $periodoFechaCosto = $this->buscarPeriodoPorFecha(
+            $data['fecha'],
+            $orden->empresa_id
+        );
+
+        if (!$periodoFechaCosto || $periodoFechaCosto->estado !== 'abierto') {
+            return back()->withInput()->withErrors([
+                'fecha' => 'La fecha del costo debe pertenecer a un período contable abierto.',
+            ]);
+        }
+
+        if ($periodoFechaCosto->id !== $periodo->id) {
+            return back()->withInput()->withErrors([
+                'fecha' => 'La fecha del costo debe pertenecer al mismo período contable de la orden.',
+            ]);
+        }
 
         $data['orden_servicio_id'] = $orden->id;
 
-        DB::transaction(function () use ($data, $orden, $periodo) {
-            $costo = CostoServicio::create($data);
+        try {
+            DB::transaction(function () use ($data, $orden, $periodo) {
+                $costo = CostoServicio::create($data);
 
-            if ($costo->clasificacion === 'directo' && (float) $costo->monto > 0) {
-                $codigoCuentaCosto = $this->mapearCuentaPorCategoria($costo->categoria);
-                $cuentaCosto = $this->resolverCuentaContable($orden->empresa_id, $codigoCuentaCosto, '5101');
-                $cuentaCaja = $this->resolverCuentaContable($orden->empresa_id, '1101-01', '1101');
+                if ($costo->clasificacion === 'directo' && (float) $costo->monto > 0) {
+                    $codigoCuentaCosto = $this->mapearCuentaPorCategoria($costo->categoria);
+                    $cuentaCosto = $this->resolverCuentaContable($orden->empresa_id, $codigoCuentaCosto, '5101');
+                    $cuentaCaja = $this->resolverCuentaContable($orden->empresa_id, '1101-01', '1101');
 
-                if ($cuentaCosto && $cuentaCaja) {
+                    if (!$cuentaCosto || !$cuentaCaja) {
+                        throw new \RuntimeException('Faltan las cuentas contables para registrar el costo directo.');
+                    }
+
                     $evidenciaCodigo = $costo->evidencia_id
                         ? Evidencia::find($costo->evidencia_id)?->codigo
                         : $orden->numero_orden;
@@ -431,36 +570,45 @@ class CostosController extends Controller
                         ],
                     ]);
                 }
-            }
-        });
+            });
+        } catch (\Throwable $e) {
+            return $this->errorContable($e);
+        }
 
         return redirect()->route('costos.ordenes.hoja', $orden)
-            ->with('success', 'Costo asignado y contabilizado en el Libro Diario.');
+            ->with('success', $data['clasificacion'] === 'directo' && (float) $data['monto'] > 0
+                ? 'Costo directo registrado y contabilizado.'
+                : 'Costo registrado. No se generó asiento automático para este costo.');
     }
 
     public function destroyCosto(CostoServicio $costo)
     {
         $orden = $costo->ordenServicio;
-        $periodo = $orden ? $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id) : null;
-
-        if ($periodo && $periodo->estado === 'cerrado') {
-            return back()->withErrors([
-                'fecha' => 'No se pueden eliminar costos de un período contable cerrado.',
-            ]);
+        if (!$orden) {
+            return back()->withErrors(['orden' => 'No se encontró la orden asociada al costo.']);
         }
 
-        $ordenId = $costo->orden_servicio_id;
+        $periodoOrden = $this->buscarPeriodoPorFecha($orden->fecha, $orden->empresa_id);
+        $periodoCosto = $this->buscarPeriodoPorFecha($costo->fecha, $orden->empresa_id);
+        if (!$periodoOrden || $periodoOrden->estado !== 'abierto'
+            || !$periodoCosto || $periodoCosto->estado !== 'abierto') {
+            return back()->withErrors(['fecha' => 'No se puede eliminar un costo de un período no abierto.']);
+        }
 
-        DB::transaction(function () use ($costo, $orden) {
-            if ($orden) {
+        try {
+            DB::transaction(function () use ($costo, $orden) {
+                $numero = 'CS-' . $costo->id;
+                $this->verificarAsientosEditables($orden->empresa_id, $numero);
                 AsientoContable::where('empresa_id', $orden->empresa_id)
-                    ->where('numero_asiento', 'CS-' . $costo->id)
+                    ->where('numero_asiento', $numero)
                     ->delete();
-            }
-            $costo->delete();
-        });
+                $costo->delete();
+            });
+        } catch (\Throwable $e) {
+            return $this->errorContable($e);
+        }
 
-        return redirect()->route('costos.ordenes.hoja', $ordenId)
-            ->with('success', 'Costo eliminado de la orden y del Libro Diario.');
+        return redirect()->route('costos.ordenes.hoja', $orden->id)
+            ->with('success', 'Costo y su asiento asociado eliminados, cuando existía.');
     }
 }

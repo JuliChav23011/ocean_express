@@ -1,8 +1,8 @@
 <?php
 
 namespace App\Models\Costos;
-use App\Models\Empresa;
 
+use App\Models\Empresa;
 use Illuminate\Database\Eloquent\Model;
 
 class OrdenServicio extends Model
@@ -10,6 +10,7 @@ class OrdenServicio extends Model
     protected $table = 'ordenes_servicio';
 
     protected $guarded = ['id'];
+
     protected $casts = [
         'fecha' => 'date',
         'ingreso_total' => 'decimal:2',
@@ -27,9 +28,11 @@ class OrdenServicio extends Model
 
     public function totalCostosDirectos(): float
     {
-        return(float) $this->costos()
-        ->where('clasificacion', 'directo_variable')
-        ->sum('monto');
+        return round(
+            (float) $this->costos()
+                ->where('clasificacion', 'directo')
+                ->sum('monto'),
+            2
+        );
     }
-
 }
