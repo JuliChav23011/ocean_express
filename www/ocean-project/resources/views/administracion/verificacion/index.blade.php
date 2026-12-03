@@ -1,7 +1,7 @@
 <div class="card border-0 shadow-sm">
     <div class="card-body">
 
-        <h4 class="mb-3">Verificación cruzada</h4>
+        <h4 class="mb-3">Auditoría de cálculos economicos</h4>
 
         <p class="text-muted">
             Comparación de los resultados del sistema

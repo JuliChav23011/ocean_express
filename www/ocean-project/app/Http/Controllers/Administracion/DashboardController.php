@@ -101,9 +101,9 @@ class DashboardController extends Controller
                 'costos_servicio',
                 'orden_servicio_id'
             ) &&
-            Schema::hasColumn(
+           Schema::hasColumn(
                 'costos_servicio',
-                'costo_total'
+                'monto'
             )
         ) {
             $costosDisponibles = true;
@@ -119,7 +119,7 @@ class DashboardController extends Controller
                     "TO_CHAR(os.fecha, 'YYYY-MM') AS mes"
                 )
                 ->selectRaw(
-                    'SUM(cs.costo_total) AS total'
+                    'SUM(cs.monto) AS total'
                 )
                 ->where('os.estado', 'finalizada')
                 ->groupByRaw(
@@ -156,12 +156,17 @@ class DashboardController extends Controller
 
         $resumenEconomico = [
             'disponible' => false,
-            'viables' => null,
-            'enAnalisis' => null,
-            'noViables' => null
+            'viables' => 0,
+            'enAnalisis' => 0,
+            'noViables' => 0
         ];
 
+        if (Schema::hasTable('evaluaciones_economicas')) {
+            $resumenEconomico['disponible'] = true;
 
+            $resumenEconomico['enAnalisis'] = DB::table('evaluaciones_economicas')
+                ->count();
+        }
         // 6. ACTIVIDAD RECIENTE
 
         $actividadReciente = collect();
