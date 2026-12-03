@@ -1,8 +1,10 @@
 <?php
 
-namespace App\Models\Económica;
+namespace App\Models\Economia;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Empresa;
+use App\Models\Administracion\Evidencia;
 
 class ActivoFijo extends Model
 {

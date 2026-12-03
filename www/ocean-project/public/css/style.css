@@ -255,9 +255,10 @@ body {
 
 .ocean-tabs {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 24px;
-    overflow-x: auto;
+    overflow: visible;
+    height: auto;
     border-bottom: 1px solid #e5e7eb;
 }
 
@@ -307,10 +308,6 @@ body {
     color: #727987;
 }
 
-
-/* ======================================
-   SIDEBAR RESPONSIVE - OCEAN EXPRESS
-====================================== */
 
 /* Contenedor del sidebar de escritorio */
 .ocean-sidebar-container {
@@ -422,4 +419,119 @@ body {
         height: 36px;
         font-size: 18px;
     }
+}
+
+.dashboard-chart-container {
+    position: relative;
+    width: 100%;
+    height: 300px;
+}
+
+.dashboard-chart-placeholder {
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background-color: #f8fafc;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.dashboard-empty-state {
+    min-height: 170px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background-color: #f8fafc;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+@media (max-width: 768px) {
+
+    .dashboard-chart-container {
+        height: 250px;
+    }
+
+    .dashboard-chart-placeholder {
+        min-height: 220px;
+    }
+
+    .dashboard-empty-state {
+        min-height: 150px;
+    }
+}
+
+/* ==========================================
+   ADMINISTRACIÓN - PESTAÑAS ESTILO CONTABILIDAD
+   (mismo estilo que .ocean-tabs, sin scroll)
+========================================== */
+
+.administracion-tabs {
+    display: flex;
+    flex-wrap: wrap;          /* las pestañas bajan de línea en vez de hacer scroll */
+    gap: 24px;
+    overflow: visible;        /* sin scroll horizontal ni vertical */
+    overflow-x: visible;
+    height: auto;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.administracion-tabs .nav-item {
+    flex-shrink: 0;
+}
+
+.administracion-tabs .nav-link {
+    display: inline-flex;     /* permite icono + texto alineados */
+    align-items: center;
+    gap: 8px;
+    color: #727987;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 14px 2px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.administracion-tabs .nav-link i,
+.administracion-tabs .nav-link svg {
+    font-size: 15px;
+    color: inherit;
+}
+
+.administracion-tabs .nav-link:hover {
+    color: #2563eb;
+}
+
+.administracion-tabs .nav-link.active {
+    color: #172033;
+    font-weight: 600;
+    background: transparent;
+    border-bottom-color: #2563eb;
+}
+
+.administracion-tabs .nav-link:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+}
+
+.administracion-tab-content {
+    padding: 28px 2px;
+}
+
+.administracion-tab-content h5 {
+    font-weight: 600;
+    color: #172033;
+}
+
+.administracion-tab-content p {
+    color: #727987;
 }
