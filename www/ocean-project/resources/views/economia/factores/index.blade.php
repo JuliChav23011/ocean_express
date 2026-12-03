@@ -166,72 +166,106 @@
             <h5 class="fw-bold">Formulas financieras</h5>
 
             <div class="table-responsive">
-                <table class="table table-bordered">
-                    <thead class="table-light">
+                <table class="table table-bordered table-hover align-middle text-center">                  
+                  <thead class="table-light">
                         <tr>
                             <th>Factor</th>
                             <th>Formula</th>
                             <th>Aplicacion</th>
                         </tr>
                     </thead>
-
+                    
                     <tbody>
                         <tr>
-                            <td>F/P</td>
-                            <td>(1+i)^n</td>
+                            <td><strong>F/P</strong></td>
+                            <td>\(\displaystyle (1+i)^n\)</td>
                             <td>Valor futuro</td>
                         </tr>
+
                         <tr>
-                            <td>P/F</td>
-                            <td>1 / (1+i)^n</td>
+                            <td><strong>P/F</strong></td>
+                            <td>\(\displaystyle \frac{1}{(1+i)^n}\)</td>
                             <td>Valor presente</td>
                         </tr>
+
                         <tr>
-                            <td>F/A</td>
-                            <td>[(1+i)^n - 1] / i</td>
-                            <td>Acumulacion de anualidades</td>
+                            <td><strong>F/A</strong></td>
+                            <td>\(\displaystyle \frac{(1+i)^n-1}{i}\)</td>
+                            <td>Acumulación de anualidades</td>
                         </tr>
+
                         <tr>
-                            <td>A/F</td>
-                            <td>i / [(1+i)^n - 1]</td>
-                            <td>Fondo de amortizacion</td>
+                            <td><strong>A/F</strong></td>
+                            <td>\(\displaystyle \frac{i}{(1+i)^n-1}\)</td>
+                            <td>Fondo de amortización</td>
                         </tr>
+
                         <tr>
-                            <td>P/A</td>
-                            <td>[(1+i)^n - 1] / [i(1+i)^n]</td>
+                            <td><strong>P/A</strong></td>
+                            <td>\(\displaystyle \frac{(1+i)^n-1}{i(1+i)^n}\)</td>
                             <td>Valor presente de anualidades</td>
                         </tr>
+
                         <tr>
-                            <td>A/P</td>
-                            <td>i(1+i)^n / [(1+i)^n - 1]</td>
-                            <td>Recuperacion de capital</td>
+                            <td><strong>A/P</strong></td>
+                            <td>\(\displaystyle \frac{i(1+i)^n}{(1+i)^n-1}\)</td>
+                            <td>Recuperación de capital</td>
                         </tr>
+
                         <tr>
-                            <td>Interes simple</td>
-                            <td>F = P(1+in)</td>
+                            <td><strong>Interés simple</strong></td>
+                            <td>\(\displaystyle F=P(1+in)\)</td>
                             <td>Monto final</td>
                         </tr>
+
                         <tr>
-                            <td>Interes compuesto</td>
-                            <td>F = P(1+i)^n</td>
+                            <td><strong>Interés compuesto</strong></td>
+                            <td>\(\displaystyle F=P(1+i)^n\)</td>
                             <td>Monto capitalizado</td>
                         </tr>
+
                         <tr>
-                            <td>Tasa efectiva</td>
-                            <td>(1+j/m)^m - 1</td>
-                            <td>Conversion de tasa nominal anual</td>
+                            <td><strong>Tasa efectiva</strong></td>
+                            <td>\(\displaystyle i_{\mathrm{ef}}=\left(1+\frac{j}{m}\right)^m-1\)</td>
+                            <td>Conversión de tasa nominal anual</td>
                         </tr>
                     </tbody>
+
                 </table>
             </div>
 
-            <p class="small text-muted mb-0">
-                P: valor presente. F: valor futuro. A: anualidad.
-                i: tasa por periodo. n: numero de periodos.
-                j: tasa nominal anual. m: capitalizaciones por año.
-                Las anualidades son vencidas. Para tasa cero,
-                se utilizan los limites correspondientes de los factores.
-            </p>
+            
+            <div class="row g-2 small text-muted mb-0">
+
+                <div class="col-6 col-md-3">
+                    <div><strong>P:</strong> Valor presente.</div>
+                    <div><strong>F:</strong> Valor futuro.</div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div><strong>A:</strong> Anualidad.</div>
+                    <div><strong>i:</strong> Tasa por período.</div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div><strong>n:</strong> Número de períodos.</div>
+                    <div><strong>j:</strong> Tasa nominal anual.</div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div><strong>m:</strong> Capitalizaciones por año.</div>
+                    <div>Las anualidades son vencidas.</div>
+                </div>
+
+                <div class="col-12 mt-2">
+                    <span>
+                        Para tasa cero, se utilizan los límites correspondientes
+                        de los factores.
+                    </span>
+                </div>
+
+            </div>
+
 
         </div>
     </div>
@@ -260,5 +294,27 @@
     tipo.addEventListener('change', actualizarCampos);
     actualizarCampos();
 </script>
+<script>
+    window.MathJax = {
+        tex: {
+            inlineMath: [['\\(', '\\)']]
+        }
+    };
+</script>
+
+    <script defer
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js">
+    </script>
+
+<style>
+    .table mjx-container {
+        font-size: 115% !important;
+        margin: 10px 0 !important;
+    }
+
+    .table td {
+        padding: 14px 18px;
+    }
+</style>
 
 @endsection

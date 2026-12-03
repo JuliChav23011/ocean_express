@@ -14,9 +14,16 @@ Route::get('/administracion', function () {
 
     $empresas = \App\Models\Empresa::orderBy('nombre')->get();
 
+    $verificacion = auth()->user()->can('manage-users')
+    ? app(
+        \App\Http\Controllers\Administracion\VerificacionCruzadaController::class
+    )->datos(request())
+    : null;
+
     return view('administracion.index', compact(
         'usuarios',
-        'empresas'
+        'empresas',
+        'verificacion'
     ));
 
 })->middleware('auth')->name('administracion.index');

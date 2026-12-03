@@ -4,6 +4,26 @@
 
 @section('content')
 
+<div class="alert alert-info mb-4">
+    @if ($periodoDashboard)
+        <strong>Período contable seleccionado:</strong>
+        {{ $periodoDashboard->nombre }}
+
+        <span class="badge bg-secondary ms-2">
+            {{ ucfirst($periodoDashboard->estado) }}
+        </span>
+
+        <div class="small mt-1">
+            Desde
+            {{ \Carbon\Carbon::parse($periodoDashboard->fecha_inicio)->format('d/m/Y') }}
+            hasta
+            {{ \Carbon\Carbon::parse($periodoDashboard->fecha_fin)->format('d/m/Y') }}
+        </div>
+    @else
+        No existe un período contable registrado.
+    @endif
+</div>
+
 <div class="container-fluid">
 
     <h1 class="page-title">Administración</h1>
@@ -44,6 +64,15 @@
             @include('administracion.organizacion.index')
 
         </div>
+        <div
+            class="tab-pane fade"
+            id="verificacion"
+            role="tabpanel"
+            aria-labelledby="verificacion-tab">
+            @can('manage-users')
+                @include('administracion.verificacion.index')
+            @endcan
+        </div>
 
     </div>
 
@@ -54,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const parametros = new URLSearchParams(window.location.search);
     const pestaña = parametros.get('tab');
 
-    const pestañasValidas = ['usuarios', 'organizacion'];
+    const pestañasValidas = ['usuarios', 'organizacion', 'verificacion'];
 
     if (pestañasValidas.includes(pestaña)) {
 
