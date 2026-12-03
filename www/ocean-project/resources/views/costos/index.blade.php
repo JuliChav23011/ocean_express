@@ -48,7 +48,14 @@
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <i class="bi bi-check-circle me-1"></i> {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" arial-label="Cerrar"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ session('error')}}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" arial-label="Cerrar"></button>
         </div>
     @endif
 
@@ -211,8 +218,8 @@
                         </select>
                     </div>
                     <div class="col-md-9">
-                        <label class="form-label small fw-semibold">Descripción / Detalle del envío</label>
-                        <input type="text" name="descripcion" class="form-control" placeholder="Ej. Encomienda 25 lbs San Salvador - Los Ángeles">
+                        <label class="form-label small fw-semibold">Descripción / Detalle del envío *</label>
+                        <input type="text" name="descripcion" class="form-control" value="{{ old('descripcion') }}" placeholder="Ej. Encomienda 25 lbs San Salvador - Los Ángeles" required>
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
                         <button type="submit" class="btn btn-ocean w-100">
@@ -274,7 +281,7 @@
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form action="{{ route('costos.ordenes.destroy', $orden) }}" method="POST" class="d-inline"
-                                              onsubmit="return confirm('¿Eliminar esta orden, sus costos y sus partidas contables?');">
+                                              onsubmit="return confirm('¿Eliminar esta orden de servicio y su partida contable?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
@@ -332,8 +339,8 @@
                                 </select>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Descripción</label>
-                                <input type="text" id="edit_descripcion" name="descripcion" class="form-control">
+                                <label class="form-label small fw-semibold">Descripción *</label>
+                                <input type="text" id="edit_descripcion" name="descripcion" class="form-control" required>
                             </div>
                         </div>
                         <div class="modal-footer">
