@@ -50,7 +50,7 @@
             aria-controls="verificacion"
             aria-selected="false">
             <i class="bi bi-check2-square me-2"></i>
-            Verificación cruzada
+            Auditoría de cálculos
         </button>
     </li>
 
