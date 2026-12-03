@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Administracion;
 
 use App\Http\Controllers\Controller;
 use App\Models\Costos\OrdenServicio;
+use App\Models\Contabilidad\PeriodoContable;
+use App\Models\Empresa;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -12,23 +14,61 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        // PERÍODO SELECCIONADO EN CONTABILIDAD
+        $empresa = Empresa::first();
+
+        $periodos = $empresa
+            ? PeriodoContable::where('empresa_id', $empresa->id)
+                ->orderByDesc('fecha_inicio')
+                ->get()
+            : collect();
+
+        $periodoIdSesion = session('contabilidad_periodo_id');
+
+        $periodoDashboard = $periodoIdSesion
+            ? $periodos->firstWhere('id', (int) $periodoIdSesion)
+            : null;
+
+        $periodoDashboard ??= $periodos->firstWhere('estado', 'abierto');
+        $periodoDashboard ??= $periodos->first();
+
+        if ($periodoDashboard) {
+            session(['contabilidad_periodo_id' => $periodoDashboard->id]);
+        }
+
         // 1. ÓRDENES DE SERVICIO
 
-        $ordenesPendientes = OrdenServicio::where(
-            'estado', 'pendiente'
-        )->count();
+        $consultaOrdenes = OrdenServicio::query();
 
-        $ordenesEnProceso = OrdenServicio::where(
-            'estado', 'en_proceso'
-        )->count();
+        if ($periodoDashboard) {
+            $consultaOrdenes->whereDate(
+                'fecha',
+                '>=',
+                $periodoDashboard->fecha_inicio
+            )->whereDate(
+                'fecha',
+                '<=',
+                $periodoDashboard->fecha_fin
+            );
+        } else {
+            $consultaOrdenes->whereRaw('1 = 0');
+        }
 
-        $ordenesFinalizadas = OrdenServicio::where(
-            'estado', 'finalizada'
-        )->count();
+        $ordenesPendientes = (clone $consultaOrdenes)
+            ->where('estado', 'pendiente')
+            ->count();
 
-        $ordenesCanceladas = OrdenServicio::where(
-            'estado', 'cancelada'
-        )->count();
+        $ordenesEnProceso = (clone $consultaOrdenes)
+            ->where('estado', 'en_proceso')
+            ->count();
+
+        $ordenesFinalizadas = (clone $consultaOrdenes)
+            ->where('estado', 'finalizada')
+            ->count();
+
+        $ordenesCanceladas = (clone $consultaOrdenes)
+            ->where('estado', 'cancelada')
+            ->count();
 
 
         // 2. EVALUACIONES ECONÓMICAS
@@ -75,36 +115,27 @@ class DashboardController extends Controller
 
         // 4. GRÁFICO FINANCIERO
 
+       
         $ingresos = collect();
         $costos = collect();
         $costosDisponibles = false;
 
-        if (Schema::hasTable('ordenes_servicio')) {
-
+        if ($periodoDashboard && Schema::hasTable('ordenes_servicio')) {
             $ingresos = DB::table('ordenes_servicio')
-                ->selectRaw(
-                    "TO_CHAR(fecha, 'YYYY-MM') AS mes"
-                )
-                ->selectRaw(
-                    'SUM(ingreso_total) AS total'
-                )
+                ->selectRaw("TO_CHAR(fecha, 'YYYY-MM') AS mes")
+                ->selectRaw('SUM(ingreso_total) AS total')
                 ->where('estado', 'finalizada')
-                ->groupByRaw(
-                    "TO_CHAR(fecha, 'YYYY-MM')"
-                )
+                ->whereDate('fecha', '>=', $periodoDashboard->fecha_inicio)
+                ->whereDate('fecha', '<=', $periodoDashboard->fecha_fin)
+                ->groupByRaw("TO_CHAR(fecha, 'YYYY-MM')")
                 ->pluck('total', 'mes');
         }
 
         if (
+            $periodoDashboard &&
             Schema::hasTable('costos_servicio') &&
-            Schema::hasColumn(
-                'costos_servicio',
-                'orden_servicio_id'
-            ) &&
-           Schema::hasColumn(
-                'costos_servicio',
-                'monto'
-            )
+            Schema::hasColumn('costos_servicio', 'orden_servicio_id') &&
+            Schema::hasColumn('costos_servicio', 'monto')
         ) {
             $costosDisponibles = true;
 
@@ -115,16 +146,12 @@ class DashboardController extends Controller
                     '=',
                     'os.id'
                 )
-                ->selectRaw(
-                    "TO_CHAR(os.fecha, 'YYYY-MM') AS mes"
-                )
-                ->selectRaw(
-                    'SUM(cs.monto) AS total'
-                )
+                ->selectRaw("TO_CHAR(os.fecha, 'YYYY-MM') AS mes")
+                ->selectRaw('SUM(cs.monto) AS total')
                 ->where('os.estado', 'finalizada')
-                ->groupByRaw(
-                    "TO_CHAR(os.fecha, 'YYYY-MM')"
-                )
+                ->whereDate('os.fecha', '>=', $periodoDashboard->fecha_inicio)
+                ->whereDate('os.fecha', '<=', $periodoDashboard->fecha_fin)
+                ->groupByRaw("TO_CHAR(os.fecha, 'YYYY-MM')")
                 ->pluck('total', 'mes');
         }
 
@@ -136,23 +163,16 @@ class DashboardController extends Controller
 
         $graficoFinanciero = [
             'meses' => $meses->all(),
-
             'ingresos' => $meses->map(
                 fn ($mes) => (float) ($ingresos[$mes] ?? 0)
             )->all(),
-
             'costos' => $meses->map(
                 fn ($mes) => (float) ($costos[$mes] ?? 0)
             )->all(),
-
-            'costosDisponibles' => $costosDisponibles
+            'costosDisponibles' => $costosDisponibles,
         ];
 
-
         // 5. INGENIERÍA ECONÓMICA
-
-        // No suponemos estados que todavía no
-        // hemos confirmado en su migración.
 
         $resumenEconomico = [
             'disponible' => false,
@@ -220,7 +240,8 @@ class DashboardController extends Controller
             'ultimaActualizacion',
             'graficoFinanciero',
             'resumenEconomico',
-            'actividadReciente'
+            'actividadReciente',
+            'periodoDashboard'
         ));
     }
 }

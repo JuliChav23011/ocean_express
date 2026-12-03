@@ -4,6 +4,26 @@
 
 @section('content')
 
+<div class="alert alert-info mb-4">
+    @if ($periodoDashboard)
+        <strong>Período contable seleccionado:</strong>
+        {{ $periodoDashboard->nombre }}
+
+        <span class="badge bg-secondary ms-2">
+            {{ ucfirst($periodoDashboard->estado) }}
+        </span>
+
+        <div class="small mt-1">
+            Desde
+            {{ \Carbon\Carbon::parse($periodoDashboard->fecha_inicio)->format('d/m/Y') }}
+            hasta
+            {{ \Carbon\Carbon::parse($periodoDashboard->fecha_fin)->format('d/m/Y') }}
+        </div>
+    @else
+        No existe un período contable registrado.
+    @endif
+</div>
+
 <div class="container-fluid">
 
     <h1 class="page-title">Administración</h1>
